@@ -25,8 +25,9 @@ npm run bootstrap -- --scope web
 npm run start:web
 ```
 
-Then open the forwarded port **5173** (in Codespaces: "Open in Browser"
-popup, or the Ports panel in the status bar).
+Then open the forwarded port **3000** (in Codespaces: "Open in Browser"
+popup, or the Ports panel in the status bar). The dev server runs on
+port 3000 (configured in `apps/web/vite.config.ts`).
 
 > Do **not** run a plain `npm install` or `npm run bootstrap` without
 > arguments in a fresh environment: the root `prepare` script bootstraps
