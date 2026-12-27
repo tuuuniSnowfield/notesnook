@@ -37,12 +37,14 @@ port 3000 (configured in `apps/web/vite.config.ts`).
 ## How to try the features
 
 ### Drawing (works without an account)
+
 1. Create a new note.
 2. Click the **pen icon** in the editor action bar (top, next to undo/redo).
 3. Draw, then click **Save**. The drawing is inserted into the note.
 4. Click the drawing in the note to edit it again.
 
 ### PDF annotation (requires being logged in)
+
 1. Log in to Notesnook (a free account is enough) — attaching files
    requires an account.
 2. Attach a PDF to a note and click it to open the preview side panel.
