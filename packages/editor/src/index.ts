@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import {
   EditorOptions,
+  Extensions,
   extensions as TiptapCoreExtensions,
   getHTMLFromFragment
 } from "@tiptap/core";
@@ -68,7 +69,6 @@ import { TaskListNode } from "./extensions/task-list/index.js";
 import TextDirection from "./extensions/text-direction/index.js";
 import { WebClipNode, WebClipOptions } from "./extensions/web-clip/index.js";
 import { AudioNode, AudioOptions } from "./extensions/audio/index.js";
-import { DrawingNode, DrawingAttributes } from "./extensions/drawing/index.js";
 import { useEditor } from "./hooks/use-editor.js";
 import { usePermissionHandler } from "./hooks/use-permission-handler.js";
 import Toolbar from "./toolbar/index.js";
@@ -101,7 +101,7 @@ interface TiptapStorage {
   downloadAttachment?: (attachment: Attachment) => void;
   openAttachmentPicker?: (type: AttachmentType) => void;
   previewAttachment?: (attachment: Attachment) => void;
-  editDrawing?: (drawing: DrawingAttributes) => void;
+  editDrawing?: (drawing: Record<string, unknown>) => void;
   copyToClipboard?: (text: string, html?: string) => void;
   downloadCsvTable?: (csv: string) => void;
   createInternalLink?: (
@@ -139,6 +139,7 @@ export type TiptapOptions = EditorOptions &
     isMobile?: boolean;
     doubleSpacedLines?: boolean;
     enableFontLigatures?: boolean;
+    additionalExtensions?: Extensions;
   } & {
     placeholder: string;
   };
@@ -153,6 +154,7 @@ const useTiptap = (
     openAttachmentPicker,
     previewAttachment,
     editDrawing,
+    additionalExtensions,
     openLink,
     getLinkData,
     onBeforeCreate,
@@ -348,7 +350,6 @@ const useTiptap = (
         KeyMap,
         WebClipNode,
         AudioNode,
-        DrawingNode,
         CheckList,
         CheckListItem.configure({
           nested: true
@@ -395,7 +396,8 @@ const useTiptap = (
           ]
         }),
         FontLigature.configure({ enabled: enableFontLigatures }),
-        SearchResult.configure()
+        SearchResult.configure(),
+        ...(additionalExtensions ?? [])
       ],
       onBeforeCreate: ({ editor }) => {
         editor.storage.dateFormat = dateFormat;
@@ -426,6 +428,7 @@ const useTiptap = (
       isMobile,
       previewAttachment,
       editDrawing,
+      additionalExtensions,
       downloadAttachment,
       openAttachmentPicker,
       getAttachmentData,
@@ -484,10 +487,8 @@ export {
   type DownloadOptions
 };
 export { replaceDateTime } from "./extensions/date-time/index.js";
-export {
-  parseStrokes,
-  serializeStrokes,
-  strokeToPathData
-} from "./extensions/drawing/index.js";
+export { Node, mergeAttributes } from "@tiptap/core";
+export { createNodeView } from "./extensions/react/index.js";
+export type { ReactNodeViewProps } from "./extensions/react/index.js";
 export type * from "./extension-imports.js";
 export { type Selection } from "@tiptap/pm/state";
