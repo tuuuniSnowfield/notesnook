@@ -68,6 +68,7 @@ import { ScrollContainer } from "@notesnook/ui";
 import { showFeatureNotAllowedToast } from "../../common/toasts";
 import { UpgradeDialog } from "../../dialogs/buy-dialog/upgrade-dialog";
 import { ConfirmDialog } from "../../dialogs/confirm";
+import { DrawingDialog } from "../../dialogs/drawing-dialog";
 import { strings } from "@notesnook/intl";
 import { handleInternalLink } from "../../common";
 import { db } from "../../common/db";
@@ -428,6 +429,23 @@ function TipTap(props: TipTapProps) {
       openAttachmentPicker: onInsertAttachment,
       downloadAttachment: onDownloadAttachment,
       previewAttachment: onPreviewAttachment,
+      editDrawing: (attrs) => {
+        DrawingDialog.show({
+          title: "Edit drawing",
+          initialData: {
+            strokes: attrs.strokes,
+            width: attrs.width,
+            height: attrs.height
+          },
+          onSave: (drawing) => {
+            useEditorManager.getState().getEditor(id)?.editor?.updateDrawing({
+              strokes: drawing.strokes,
+              width: drawing.width,
+              height: drawing.height
+            });
+          }
+        });
+      },
       createInternalLink: onInsertInternalLink,
       getAttachmentData: onGetAttachmentData,
       openLink: async (url, openInNewTab) => {
@@ -810,7 +828,33 @@ function toIEditor(editor: Editor): IEditor {
     getSelection: () => {
       const { from, to } = editor.state.selection;
       return { from, to };
-    }
+    },
+    insertDrawing: (drawing) => editor.commands.insertDrawing(drawing),
+    updateDrawing: (drawing) => {
+      if (!editor.isActive("drawing")) return;
+      editor.commands.updateAttributes("drawing", drawing);
+    },
+    getAttachmentAnnotations: (hash) => {
+      let annotations: string | undefined;
+      editor.state.doc.descendants((node) => {
+        if (annotations !== undefined) return false;
+        if (node.attrs.hash === hash && node.attrs.annotations) {
+          annotations = node.attrs.annotations;
+          return false;
+        }
+        return true;
+      });
+      return annotations;
+    },
+    saveAttachmentAnnotations: (hash, annotations) =>
+      editor.commands.updateAttachment(
+        { annotations },
+        {
+          query: (attachment) => attachment.hash === hash,
+          preventUpdate: false,
+          ignoreEdit: false
+        }
+      )
   };
 }
 

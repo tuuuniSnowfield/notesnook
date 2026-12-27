@@ -28,6 +28,7 @@ import {
   NewTab,
   Note,
   NoteRemove,
+  Pen,
   Pin,
   Plus,
   Properties,
@@ -83,6 +84,7 @@ import { isMac } from "../../utils/platform";
 import { CREATE_BUTTON_MAP } from "../../common";
 import { getDragData } from "../../utils/data-transfer";
 import { saveContent } from "./index";
+import { DrawingDialog } from "../../dialogs/drawing-dialog";
 
 type ToolButton = {
   title: string;
@@ -137,6 +139,24 @@ export function EditorActionBar() {
       enabled: editorManager?.canRedo,
       onClick: () => editorManager?.editor?.redo(),
       hidden: activeSession?.type === "readonly"
+    },
+    {
+      title: "Draw",
+      icon: Pen,
+      enabled: activeSession?.type === "default" && !!editorManager?.editor,
+      hidden:
+        activeSession?.type === "readonly" ||
+        activeSession?.type === "locked" ||
+        activeSession?.type === "diff" ||
+        activeSession?.type === "conflicted",
+      onClick: () => {
+        const editor = editorManager?.editor;
+        if (!editor) return;
+        DrawingDialog.show({
+          title: "New drawing",
+          onSave: (drawing) => editor.insertDrawing(drawing)
+        });
+      }
     },
     {
       title: isNotePublished ? strings.published() : strings.publish(),

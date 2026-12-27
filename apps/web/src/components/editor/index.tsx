@@ -128,6 +128,9 @@ export default function TabsView() {
   const documentPreview = useEditorStore((store) => store.documentPreview);
   const activeTabId = useEditorStore((store) => store.activeTabId);
   const activeSession = useEditorStore((store) => store.getActiveSession());
+  const activeEditor = useEditorManager((store) =>
+    activeSession?.id ? store.editors[activeSession.id]?.editor : undefined
+  );
   const arePropertiesVisible = useEditorStore(
     (store) => store.arePropertiesVisible
   );
@@ -213,6 +216,18 @@ export default function TabsView() {
                         useEditorStore.setState({
                           documentPreview: undefined
                         })
+                      }
+                      initialAnnotations={activeEditor?.getAttachmentAnnotations(
+                        documentPreview.hash
+                      )}
+                      onAnnotationsChange={
+                        activeEditor
+                          ? (annotations) =>
+                              activeEditor.saveAttachmentAnnotations(
+                                documentPreview.hash,
+                                annotations
+                              )
+                          : undefined
                       }
                     />
                   </Suspense>

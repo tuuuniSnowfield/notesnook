@@ -56,6 +56,8 @@ import {
   mdiSync,
   mdiSyncOff,
   mdiLoading,
+  mdiMarker,
+  mdiEraser,
   mdiExportVariant,
   mdiArrowExpandDown,
   mdiArrowTopRightThick,
@@ -413,6 +415,9 @@ export const Buy = createIcon(mdiCurrencyUsd);
 export const Edit = createIcon(mdiPencil);
 export const Undo = createIcon(mdiUndoVariant);
 export const Redo = createIcon(mdiRedoVariant);
+export const Pen = createIcon(mdiPencil);
+export const Highlighter = createIcon(mdiMarker);
+export const Eraser = createIcon(mdiEraser);
 export const Filter = createIcon(mdiTune);
 export const ChevronDown = createIcon(mdiChevronDown);
 export const ChevronUp = createIcon(mdiChevronUp);

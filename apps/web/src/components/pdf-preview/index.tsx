@@ -23,6 +23,7 @@ import { ToolbarSlot, toolbarPlugin } from "@react-pdf-viewer/toolbar";
 import { Button, Flex, Text } from "@theme-ui/components";
 import { searchPlugin } from "@react-pdf-viewer/search";
 import "@react-pdf-viewer/search/lib/styles/index.css";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -32,7 +33,12 @@ import {
   ZoomIn,
   ZoomOut,
   Close,
-  Search
+  Search,
+  Pen,
+  Highlighter,
+  Eraser,
+  Undo,
+  DeleteForver
 } from "../icons";
 import { useStore as useThemeStore } from "../../stores/theme-store";
 import Field from "../field";
@@ -40,21 +46,138 @@ import { LinkPlugin } from "./links-plugin";
 import Config from "../../utils/config";
 import { ErrorText } from "../error-text";
 import { strings } from "@notesnook/intl";
+import {
+  AnnotationContext,
+  AnnotationContextValue,
+  annotationPlugin
+} from "./annotation-plugin";
+import {
+  PDFAnnotations,
+  PDFAnnotationTool,
+  parsePDFAnnotations,
+  serializePDFAnnotations
+} from "./annotation-types";
 
 export type PdfPreviewProps = {
   fileUrl: string | Uint8Array;
   onClose?: () => void;
   hash?: string;
+  initialAnnotations?: string;
+  onAnnotationsChange?: (annotations: string) => void;
 };
+
+const ANNOTATION_COLORS = [
+  "#e03131",
+  "#1971c2",
+  "#2f9e44",
+  "#f08c00",
+  "#000000"
+];
+const ANNOTATION_SIZES = [
+  { title: "S", value: 0.004 },
+  { title: "M", value: 0.008 },
+  { title: "L", value: 0.015 }
+];
+
 export function PdfPreview(props: PdfPreviewProps) {
-  const { fileUrl, onClose, hash } = props;
+  const { fileUrl, onClose, hash, initialAnnotations, onAnnotationsChange } =
+    props;
 
   const toolbarInstance = toolbarPlugin();
   const { Toolbar } = toolbarInstance;
   const searchPluginInstance = searchPlugin();
   const { ShowSearchPopover } = searchPluginInstance;
+  const annotationPluginInstance = useMemo(() => annotationPlugin(), []);
 
   const theme = useThemeStore((state) => state.colorScheme);
+
+  const annotationsEnabled = !!onAnnotationsChange;
+  const [isAnnotating, setIsAnnotating] = useState(false);
+  const [tool, setTool] = useState<PDFAnnotationTool>("pen");
+  const [color, setColor] = useState(ANNOTATION_COLORS[0]);
+  const [size, setSize] = useState(ANNOTATION_SIZES[1].value);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [annotations, setAnnotations] = useState<PDFAnnotations>(() =>
+    parsePDFAnnotations(initialAnnotations)
+  );
+  const [history, setHistory] = useState<PDFAnnotations[]>([]);
+  const isFirstAnnotationsRender = useRef(true);
+  const onAnnotationsChangeRef = useRef(onAnnotationsChange);
+
+  useEffect(() => {
+    onAnnotationsChangeRef.current = onAnnotationsChange;
+  }, [onAnnotationsChange]);
+
+  useEffect(() => {
+    const parsed = parsePDFAnnotations(initialAnnotations);
+    setAnnotations((current) =>
+      serializePDFAnnotations(current) === serializePDFAnnotations(parsed)
+        ? current
+        : parsed
+    );
+    setHistory([]);
+  }, [hash, initialAnnotations]);
+
+  useEffect(() => {
+    if (isFirstAnnotationsRender.current) {
+      isFirstAnnotationsRender.current = false;
+      return;
+    }
+    if (!onAnnotationsChangeRef.current) return;
+    const timer = setTimeout(() => {
+      onAnnotationsChangeRef.current?.(serializePDFAnnotations(annotations));
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [annotations]);
+
+  const annotationContext = useMemo<AnnotationContextValue>(
+    () => ({
+      isActive: isAnnotating,
+      tool,
+      color,
+      size,
+      annotations,
+      commitStroke: (pageIndex, stroke) => {
+        setHistory((prev) => [...prev, annotations]);
+        setAnnotations((prev) => ({
+          ...prev,
+          pages: {
+            ...prev.pages,
+            [pageIndex]: [...(prev.pages[pageIndex] ?? []), stroke]
+          }
+        }));
+      },
+      eraseStroke: (pageIndex, strokeIndex) => {
+        setHistory((prev) => [...prev, annotations]);
+        setAnnotations((prev) => ({
+          ...prev,
+          pages: {
+            ...prev.pages,
+            [pageIndex]: (prev.pages[pageIndex] ?? []).filter(
+              (_, index) => index !== strokeIndex
+            )
+          }
+        }));
+      }
+    }),
+    [isAnnotating, tool, color, size, annotations]
+  );
+
+  const undoAnnotation = () => {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    setHistory((prev) => prev.slice(0, -1));
+    setAnnotations(previous);
+  };
+
+  const clearCurrentPage = () => {
+    if (!annotations.pages[currentPage]?.length) return;
+    setHistory((prev) => [...prev, annotations]);
+    setAnnotations((prev) => ({
+      ...prev,
+      pages: { ...prev.pages, [currentPage]: [] }
+    }));
+  };
 
   return (
     <Worker workerUrl="/pdf.worker.min.js">
@@ -239,6 +362,15 @@ export function PdfPreview(props: PdfPreviewProps) {
                     )}
                   </EnterFullScreen>
 
+                  {annotationsEnabled && (
+                    <ToolbarButton
+                      icon={Pen}
+                      title="Annotate"
+                      toggled={isAnnotating}
+                      onClick={() => setIsAnnotating((prev) => !prev)}
+                    />
+                  )}
+
                   {onClose && (
                     <ToolbarButton
                       icon={Close}
@@ -252,86 +384,213 @@ export function PdfPreview(props: PdfPreviewProps) {
           }}
         </Toolbar>
       </Flex>
-      <Viewer
-        fileUrl={fileUrl}
-        theme={theme}
-        initialPage={hash ? getPDFConfig(hash).page : 1}
-        defaultScale={hash ? getPDFConfig(hash).scale : 1}
-        onPageChange={(e) => {
-          if (hash) setPDFConfig(hash, { page: e.currentPage });
-        }}
-        onZoom={(e) => {
-          if (hash) setPDFConfig(hash, { scale: e.scale });
-        }}
-        transformGetDocumentParams={(options) => {
-          (options as any).isEvalSupported = false;
-          return options;
-        }}
-        // onDocumentAskPassword={(e) => {
-        //   e.verifyPassword("failed");
-        // }}
-        renderProtectedView={(props) => (
+      {annotationsEnabled && isAnnotating && (
+        <Flex
+          sx={{
+            p: 1,
+            pt: 0,
+            gap: 1,
+            alignItems: "center",
+            flexWrap: "wrap"
+          }}
+        >
           <Flex
-            mx={2}
             sx={{
-              flex: "1",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              height: "100%"
+              bg: "var(--background-secondary)",
+              borderRadius: "default",
+              overflow: "hidden",
+              alignItems: "center"
             }}
           >
+            <ToolbarButton
+              icon={Pen}
+              title="Pen"
+              toggled={tool === "pen"}
+              onClick={() => setTool("pen")}
+            />
+            <ToolbarButton
+              icon={Highlighter}
+              title="Highlighter"
+              toggled={tool === "highlighter"}
+              onClick={() => setTool("highlighter")}
+            />
+            <ToolbarButton
+              icon={Eraser}
+              title="Eraser"
+              toggled={tool === "eraser"}
+              onClick={() => setTool("eraser")}
+            />
+          </Flex>
+          <Flex
+            sx={{
+              bg: "var(--background-secondary)",
+              borderRadius: "default",
+              alignItems: "center",
+              px: 1,
+              gap: 1
+            }}
+          >
+            {ANNOTATION_COLORS.map((annotationColor) => (
+              <Button
+                key={annotationColor}
+                title={annotationColor}
+                onClick={() => setColor(annotationColor)}
+                sx={{
+                  bg: annotationColor,
+                  width: 20,
+                  height: 20,
+                  minWidth: 20,
+                  p: 0,
+                  borderRadius: "50%",
+                  cursor: "pointer",
+                  outline:
+                    color === annotationColor
+                      ? "2px solid var(--accent)"
+                      : "none",
+                  outlineOffset: 1
+                }}
+              />
+            ))}
+          </Flex>
+          <Flex
+            sx={{
+              bg: "var(--background-secondary)",
+              borderRadius: "default",
+              overflow: "hidden",
+              alignItems: "center"
+            }}
+          >
+            {ANNOTATION_SIZES.map((annotationSize) => (
+              <Button
+                key={annotationSize.title}
+                variant="secondary"
+                bg="transparent"
+                title={`Size ${annotationSize.title}`}
+                onClick={() => setSize(annotationSize.value)}
+                sx={{
+                  borderRadius: 0,
+                  px: 2,
+                  cursor: "pointer",
+                  bg: size === annotationSize.value ? "hover" : "transparent"
+                }}
+              >
+                <Text variant="body">{annotationSize.title}</Text>
+              </Button>
+            ))}
+          </Flex>
+          <Flex
+            sx={{
+              bg: "var(--background-secondary)",
+              borderRadius: "default",
+              overflow: "hidden",
+              alignItems: "center"
+            }}
+          >
+            <ToolbarButton
+              icon={Undo}
+              title="Undo"
+              disabled={history.length === 0}
+              onClick={undoAnnotation}
+            />
+            <ToolbarButton
+              icon={DeleteForver}
+              title="Clear page"
+              onClick={clearCurrentPage}
+            />
+          </Flex>
+          <Text variant="body" sx={{ color: "paragraph" }}>
+            Draw on the page. Annotations are saved to the note automatically.
+          </Text>
+        </Flex>
+      )}
+      <AnnotationContext.Provider value={annotationContext}>
+        <Viewer
+          fileUrl={fileUrl}
+          theme={theme}
+          initialPage={hash ? getPDFConfig(hash).page : 1}
+          defaultScale={hash ? getPDFConfig(hash).scale : 1}
+          onPageChange={(e) => {
+            setCurrentPage(e.currentPage - 1);
+            if (hash) setPDFConfig(hash, { page: e.currentPage });
+          }}
+          onZoom={(e) => {
+            if (hash) setPDFConfig(hash, { scale: e.scale });
+          }}
+          transformGetDocumentParams={(options) => {
+            (options as any).isEvalSupported = false;
+            return options;
+          }}
+          // onDocumentAskPassword={(e) => {
+          //   e.verifyPassword("failed");
+          // }}
+          renderProtectedView={(props) => (
             <Flex
+              mx={2}
               sx={{
+                flex: "1",
                 flexDirection: "column",
                 alignItems: "center",
-                justifyContent: "center"
+                justifyContent: "center",
+                height: "100%"
               }}
             >
-              <Text
-                data-test-id="unlock-note-title"
-                variant="heading"
-                sx={{ fontSize: 28, textAlign: "center" }}
+              <Flex
+                sx={{
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center"
+                }}
               >
-                {strings.pdfLocked()}
+                <Text
+                  data-test-id="unlock-note-title"
+                  variant="heading"
+                  sx={{ fontSize: 28, textAlign: "center" }}
+                >
+                  {strings.pdfLocked()}
+                </Text>
+              </Flex>
+              <Text
+                variant="subheading"
+                mt={1}
+                mb={4}
+                sx={{ textAlign: "center", color: "paragraph" }}
+              >
+                {strings.pdfLockedDesc()}.
               </Text>
+              <Field
+                id="document-password"
+                autoFocus
+                sx={{ width: "95%", maxWidth: 400 }}
+                placeholder={strings.enterPassword()}
+                type="password"
+                onKeyUp={async (e: React.KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === "Enter") {
+                    props.verifyPassword(e.currentTarget.value);
+                  }
+                }}
+              />
+              {props.passwordStatus === PasswordStatus.WrongPassword && (
+                <ErrorText error={strings.passwordIncorrect()} />
+              )}
+              <Button
+                mt={3}
+                variant="accent"
+                data-test-id="unlock-note-submit"
+                sx={{ borderRadius: 100, px: 30 }}
+                onClick={async () => {}}
+              >
+                {strings.unlock()}
+              </Button>
             </Flex>
-            <Text
-              variant="subheading"
-              mt={1}
-              mb={4}
-              sx={{ textAlign: "center", color: "paragraph" }}
-            >
-              {strings.pdfLockedDesc()}.
-            </Text>
-            <Field
-              id="document-password"
-              autoFocus
-              sx={{ width: "95%", maxWidth: 400 }}
-              placeholder={strings.enterPassword()}
-              type="password"
-              onKeyUp={async (e: React.KeyboardEvent<HTMLInputElement>) => {
-                if (e.key === "Enter") {
-                  props.verifyPassword(e.currentTarget.value);
-                }
-              }}
-            />
-            {props.passwordStatus === PasswordStatus.WrongPassword && (
-              <ErrorText error={strings.passwordIncorrect()} />
-            )}
-            <Button
-              mt={3}
-              variant="accent"
-              data-test-id="unlock-note-submit"
-              sx={{ borderRadius: 100, px: 30 }}
-              onClick={async () => {}}
-            >
-              {strings.unlock()}
-            </Button>
-          </Flex>
-        )}
-        plugins={[toolbarInstance, searchPluginInstance, LinkPlugin()]}
-      ></Viewer>
+          )}
+          plugins={[
+            toolbarInstance,
+            searchPluginInstance,
+            LinkPlugin(),
+            annotationPluginInstance
+          ]}
+        ></Viewer>
+      </AnnotationContext.Provider>
     </Worker>
   );
 }
@@ -342,19 +601,21 @@ type ToolbarButtonProps = {
   disabled?: boolean;
   hideOnMobile?: boolean;
   hidden?: boolean;
+  toggled?: boolean;
   onClick: () => void;
   icon: Icon;
   iconSize?: number;
 };
 function ToolbarButton(props: ToolbarButtonProps) {
-  const { title, disabled, hideOnMobile, hidden, onClick, iconSize } = props;
+  const { title, disabled, hideOnMobile, hidden, toggled, onClick, iconSize } =
+    props;
 
   return (
     <Button
       data-test-id={title}
       disabled={disabled}
       variant="secondary"
-      bg="transparent"
+      bg={toggled ? "hover" : "transparent"}
       title={title}
       sx={{
         borderRadius: 0,
