@@ -58,6 +58,8 @@ import {
   mdiLoading,
   mdiMarker,
   mdiEraser,
+  mdiRectangleOutline,
+  mdiFormatText,
   mdiExportVariant,
   mdiArrowExpandDown,
   mdiArrowTopRightThick,
@@ -418,6 +420,8 @@ export const Redo = createIcon(mdiRedoVariant);
 export const Pen = createIcon(mdiPencil);
 export const Highlighter = createIcon(mdiMarker);
 export const Eraser = createIcon(mdiEraser);
+export const Rectangle = createIcon(mdiRectangleOutline);
+export const TextTool = createIcon(mdiFormatText);
 export const Filter = createIcon(mdiTune);
 export const ChevronDown = createIcon(mdiChevronDown);
 export const ChevronUp = createIcon(mdiChevronUp);

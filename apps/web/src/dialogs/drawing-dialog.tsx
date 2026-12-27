@@ -17,54 +17,82 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { useState } from "react";
-import type { DrawingAttributes } from "@notesnook/editor";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { BaseDialogProps, DialogManager } from "../common/dialog-manager";
 import Dialog from "../components/dialog";
-import { DrawingCanvas } from "../components/drawing/drawing-canvas";
+import { Loading } from "../components/icons";
 import { strings } from "@notesnook/intl";
+import {
+  parseScene,
+  serializeScene,
+  type DrawingAttributes,
+  type ExcalidrawScene
+} from "../extensions/drawing/types";
+
+const ExcalidrawEditor = lazy(() =>
+  import("../components/drawing/excalidraw-editor").then((module) => ({
+    default: module.ExcalidrawEditor
+  }))
+);
 
 export type DrawingDialogProps = BaseDialogProps<boolean> & {
   title: string;
-  initialData?: Partial<DrawingAttributes>;
+  initialScene?: string;
   onSave: (drawing: DrawingAttributes) => void;
 };
-
-export const DEFAULT_DRAWING_WIDTH = 800;
-export const DEFAULT_DRAWING_HEIGHT = 500;
 
 export const DrawingDialog = DialogManager.register(function DrawingDialog(
   props: DrawingDialogProps
 ) {
-  const width = props.initialData?.width || DEFAULT_DRAWING_WIDTH;
-  const height = props.initialData?.height || DEFAULT_DRAWING_HEIGHT;
-  const [strokes, setStrokes] = useState(props.initialData?.strokes || "[]");
+  const initialScene = useMemo(
+    () => parseScene(props.initialScene),
+    [props.initialScene]
+  );
+  const [scene, setScene] = useState<ExcalidrawScene>(
+    initialScene ?? { elements: [] }
+  );
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const { exportSceneSnapshot } = await import(
+        "../components/drawing/excalidraw-editor"
+      );
+      const svg = await exportSceneSnapshot(sceneRef.current);
+      props.onSave({
+        scene: serializeScene(sceneRef.current),
+        svg
+      });
+      props.onClose(true);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <Dialog
       isOpen={true}
       title={props.title}
-      width="700px"
-      height="80%"
+      width="90%"
+      height="85%"
       onClose={() => props.onClose(false)}
       positiveButton={{
-        text: strings.save(),
-        onClick: () => {
-          props.onSave({ strokes, width, height });
-          props.onClose(true);
-        }
+        text: saving ? strings.saving() : strings.save(),
+        onClick: handleSave
       }}
       negativeButton={{
         text: strings.cancel(),
         onClick: () => props.onClose(false)
       }}
     >
-      <DrawingCanvas
-        strokes={strokes}
-        onChange={setStrokes}
-        width={width}
-        height={height}
-      />
+      <div style={{ height: "60vh", minHeight: 400 }}>
+        <Suspense fallback={<Loading />}>
+          <ExcalidrawEditor initialScene={initialScene} onChange={setScene} />
+        </Suspense>
+      </div>
     </Dialog>
   );
 });

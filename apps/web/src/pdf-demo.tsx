@@ -21,11 +21,17 @@ import { createRoot } from "react-dom/client";
 import { useEffect, useMemo, useState } from "react";
 import { Worker, Viewer } from "@react-pdf-viewer/core";
 import "@react-pdf-viewer/core/lib/styles/index.css";
+import { Button } from "@theme-ui/components";
 import {
   AnnotationContext,
   AnnotationContextValue,
   annotationPlugin
 } from "./components/pdf-preview/annotation-plugin";
+import {
+  AnnotationToolbar,
+  ANNOTATION_COLORS,
+  ANNOTATION_SIZES
+} from "./components/pdf-preview/annotation-toolbar";
 import {
   PDFAnnotations,
   PDFAnnotationTool,
@@ -34,18 +40,12 @@ import {
 } from "./components/pdf-preview/annotation-types";
 
 const STORAGE_KEY = "notesnook-pdf-annotation-demo";
-const COLORS = ["#e03131", "#1971c2", "#2f9e44", "#f08c00", "#000000"];
-const SIZES = [
-  { title: "S", value: 0.004 },
-  { title: "M", value: 0.008 },
-  { title: "L", value: 0.015 }
-];
 
 function Demo() {
   const [isAnnotating, setIsAnnotating] = useState(true);
   const [tool, setTool] = useState<PDFAnnotationTool>("pen");
-  const [color, setColor] = useState(COLORS[0]);
-  const [size, setSize] = useState(SIZES[1].value);
+  const [color, setColor] = useState(ANNOTATION_COLORS[0]);
+  const [size, setSize] = useState(ANNOTATION_SIZES[1].value);
   const [currentPage, setCurrentPage] = useState(0);
   const [annotations, setAnnotations] = useState<PDFAnnotations>(() =>
     parsePDFAnnotations(localStorage.getItem(STORAGE_KEY) || undefined)
@@ -65,24 +65,24 @@ function Demo() {
       color,
       size,
       annotations,
-      commitStroke: (pageIndex, stroke) => {
+      commitElement: (pageIndex, element) => {
         setHistory((prev) => [...prev, annotations]);
         setAnnotations((prev) => ({
           ...prev,
           pages: {
             ...prev.pages,
-            [pageIndex]: [...(prev.pages[pageIndex] ?? []), stroke]
+            [pageIndex]: [...(prev.pages[pageIndex] ?? []), element]
           }
         }));
       },
-      eraseStroke: (pageIndex, strokeIndex) => {
+      eraseElement: (pageIndex, elementIndex) => {
         setHistory((prev) => [...prev, annotations]);
         setAnnotations((prev) => ({
           ...prev,
           pages: {
             ...prev.pages,
             [pageIndex]: (prev.pages[pageIndex] ?? []).filter(
-              (_, index) => index !== strokeIndex
+              (_, index) => index !== elementIndex
             )
           }
         }));
@@ -91,117 +91,71 @@ function Demo() {
     [isAnnotating, tool, color, size, annotations]
   );
 
-  const buttonStyle = (active: boolean): React.CSSProperties => ({
-    padding: "6px 12px",
-    marginRight: 6,
-    border: "1px solid #ccc",
-    borderRadius: 4,
-    background: active ? "#dbeafe" : "#fff",
-    cursor: "pointer",
-    fontSize: 13
-  });
+  const undo = () => {
+    const previous = history[history.length - 1];
+    if (!previous) return;
+    setHistory((prev) => prev.slice(0, -1));
+    setAnnotations(previous);
+  };
+
+  const clearPage = () => {
+    if (!annotations.pages[currentPage]?.length) return;
+    setHistory((prev) => [...prev, annotations]);
+    setAnnotations((prev) => ({
+      ...prev,
+      pages: { ...prev.pages, [currentPage]: [] }
+    }));
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
       <div
         style={{
-          padding: "8px 12px",
-          borderBottom: "1px solid #ddd",
+          padding: "8px 12px 0",
           display: "flex",
           alignItems: "center",
-          flexWrap: "wrap",
-          gap: 4
+          gap: 8,
+          flexWrap: "wrap"
         }}
       >
-        <strong style={{ marginRight: 12 }}>PDF Annotation Demo</strong>
-        <button
-          style={buttonStyle(isAnnotating)}
+        <strong>PDF Annotation Demo</strong>
+        <Button
+          variant="secondary"
+          bg={isAnnotating ? "hover" : "transparent"}
           onClick={() => setIsAnnotating((prev) => !prev)}
+          sx={{ borderRadius: "default", cursor: "pointer", px: 2, py: 1 }}
         >
           {isAnnotating ? "Annotate: ON" : "Annotate: OFF"}
-        </button>
-        <button
-          style={buttonStyle(tool === "pen")}
-          onClick={() => setTool("pen")}
-        >
-          Pen
-        </button>
-        <button
-          style={buttonStyle(tool === "highlighter")}
-          onClick={() => setTool("highlighter")}
-        >
-          Highlighter
-        </button>
-        <button
-          style={buttonStyle(tool === "eraser")}
-          onClick={() => setTool("eraser")}
-        >
-          Eraser
-        </button>
-        {COLORS.map((c) => (
-          <button
-            key={c}
-            title={c}
-            onClick={() => setColor(c)}
-            style={{
-              width: 22,
-              height: 22,
-              marginRight: 4,
-              borderRadius: "50%",
-              border: color === c ? "2px solid #1971c2" : "1px solid #999",
-              background: c,
-              cursor: "pointer"
-            }}
-          />
-        ))}
-        {SIZES.map((s) => (
-          <button
-            key={s.title}
-            style={buttonStyle(size === s.value)}
-            onClick={() => setSize(s.value)}
-          >
-            {s.title}
-          </button>
-        ))}
-        <button
-          style={buttonStyle(false)}
-          disabled={history.length === 0}
-          onClick={() => {
-            const previous = history[history.length - 1];
-            if (!previous) return;
-            setHistory((prev) => prev.slice(0, -1));
-            setAnnotations(previous);
-          }}
-        >
-          Undo
-        </button>
-        <button
-          style={buttonStyle(false)}
-          onClick={() => {
-            if (!annotations.pages[currentPage]?.length) return;
-            setHistory((prev) => [...prev, annotations]);
-            setAnnotations((prev) => ({
-              ...prev,
-              pages: { ...prev.pages, [currentPage]: [] }
-            }));
-          }}
-        >
-          Clear page
-        </button>
-        <button
-          style={buttonStyle(false)}
+        </Button>
+        <Button
+          variant="secondary"
+          bg="transparent"
           onClick={() => {
             localStorage.removeItem(STORAGE_KEY);
             window.location.reload();
           }}
+          sx={{ borderRadius: "default", cursor: "pointer", px: 2, py: 1 }}
         >
           Reset demo
-        </button>
+        </Button>
         <span style={{ marginLeft: "auto", fontSize: 12, color: "#666" }}>
           Page {currentPage + 1} · strokes saved locally in your browser (no
           account needed)
         </span>
       </div>
+      {isAnnotating && (
+        <AnnotationToolbar
+          tool={tool}
+          onToolChange={setTool}
+          color={color}
+          onColorChange={setColor}
+          size={size}
+          onSizeChange={setSize}
+          canUndo={history.length > 0}
+          onUndo={undo}
+          onClearPage={clearPage}
+        />
+      )}
       <div style={{ flex: 1, overflow: "hidden" }}>
         <AnnotationContext.Provider value={context}>
           <Worker workerUrl="/pdf.worker.min.js">

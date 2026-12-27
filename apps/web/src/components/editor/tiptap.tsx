@@ -69,6 +69,7 @@ import { showFeatureNotAllowedToast } from "../../common/toasts";
 import { UpgradeDialog } from "../../dialogs/buy-dialog/upgrade-dialog";
 import { ConfirmDialog } from "../../dialogs/confirm";
 import { DrawingDialog } from "../../dialogs/drawing-dialog";
+import { DrawingNode } from "../../extensions/drawing/drawing";
 import { strings } from "@notesnook/intl";
 import { handleInternalLink } from "../../common";
 import { db } from "../../common/db";
@@ -429,20 +430,17 @@ function TipTap(props: TipTapProps) {
       openAttachmentPicker: onInsertAttachment,
       downloadAttachment: onDownloadAttachment,
       previewAttachment: onPreviewAttachment,
+      additionalExtensions: [DrawingNode],
       editDrawing: (attrs) => {
         DrawingDialog.show({
           title: "Edit drawing",
-          initialData: {
-            strokes: attrs.strokes,
-            width: attrs.width,
-            height: attrs.height
-          },
+          initialScene:
+            typeof attrs.scene === "string" ? attrs.scene : undefined,
           onSave: (drawing) => {
-            useEditorManager.getState().getEditor(id)?.editor?.updateDrawing({
-              strokes: drawing.strokes,
-              width: drawing.width,
-              height: drawing.height
-            });
+            useEditorManager
+              .getState()
+              .getEditor(id)
+              ?.editor?.updateDrawing(drawing);
           }
         });
       },
@@ -829,7 +827,8 @@ function toIEditor(editor: Editor): IEditor {
       const { from, to } = editor.state.selection;
       return { from, to };
     },
-    insertDrawing: (drawing) => editor.commands.insertDrawing(drawing),
+    insertDrawing: (drawing) =>
+      editor.commands.insertContent({ type: "drawing", attrs: drawing }),
     updateDrawing: (drawing) => {
       if (!editor.isActive("drawing")) return;
       editor.commands.updateAttributes("drawing", drawing);

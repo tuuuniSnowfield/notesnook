@@ -17,38 +17,95 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-export type PDFAnnotationTool = "pen" | "highlighter" | "eraser";
-
 export type PDFAnnotationPoint = {
   x: number;
   y: number;
 };
 
-export type PDFAnnotationStroke = {
-  tool: PDFAnnotationTool;
+export type PDFStrokeElement = {
+  kind: "stroke";
+  tool: "pen" | "highlighter";
   color: string;
   size: number;
   points: PDFAnnotationPoint[];
 };
 
+export type PDFShapeKind = "rectangle" | "ellipse" | "line" | "arrow";
+
+export type PDFShapeElement = {
+  kind: "shape";
+  shape: PDFShapeKind;
+  color: string;
+  size: number;
+  from: PDFAnnotationPoint;
+  to: PDFAnnotationPoint;
+};
+
+export type PDFTextElement = {
+  kind: "text";
+  text: string;
+  color: string;
+  size: number;
+  x: number;
+  y: number;
+};
+
+export type PDFAnnotationElement =
+  | PDFStrokeElement
+  | PDFShapeElement
+  | PDFTextElement;
+
+export type PDFAnnotationTool =
+  | "pen"
+  | "highlighter"
+  | "eraser"
+  | PDFShapeKind
+  | "text";
+
 export type PDFAnnotations = {
-  version: 1;
-  pages: Record<number, PDFAnnotationStroke[]>;
+  version: 2;
+  pages: Record<number, PDFAnnotationElement[]>;
 };
 
 export const EMPTY_PDF_ANNOTATIONS: PDFAnnotations = {
-  version: 1,
+  version: 2,
   pages: {}
+};
+
+type LegacyStroke = {
+  tool: string;
+  color: string;
+  size: number;
+  points: PDFAnnotationPoint[];
 };
 
 export function parsePDFAnnotations(raw: string | undefined): PDFAnnotations {
   if (!raw) return EMPTY_PDF_ANNOTATIONS;
   try {
-    const parsed = JSON.parse(raw) as PDFAnnotations;
-    if (parsed?.version !== 1 || typeof parsed.pages !== "object") {
+    const parsed = JSON.parse(raw) as {
+      version?: number;
+      pages?: Record<number, unknown[]>;
+    };
+    if (!parsed || typeof parsed.pages !== "object" || !parsed.pages) {
       return EMPTY_PDF_ANNOTATIONS;
     }
-    return parsed;
+    if (parsed.version === 2) {
+      return parsed as PDFAnnotations;
+    }
+    if (parsed.version === 1) {
+      const pages: Record<number, PDFAnnotationElement[]> = {};
+      for (const [page, strokes] of Object.entries(parsed.pages)) {
+        pages[Number(page)] = (strokes as LegacyStroke[]).map((stroke) => ({
+          kind: "stroke",
+          tool: stroke.tool === "highlighter" ? "highlighter" : "pen",
+          color: stroke.color,
+          size: stroke.size,
+          points: stroke.points
+        }));
+      }
+      return { version: 2, pages };
+    }
+    return EMPTY_PDF_ANNOTATIONS;
   } catch {
     return EMPTY_PDF_ANNOTATIONS;
   }
@@ -59,7 +116,7 @@ export function serializePDFAnnotations(annotations: PDFAnnotations): string {
 }
 
 export function strokeToPathData(
-  stroke: PDFAnnotationStroke,
+  stroke: PDFStrokeElement,
   width: number,
   height: number
 ): string {

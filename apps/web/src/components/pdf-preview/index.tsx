@@ -34,11 +34,7 @@ import {
   ZoomOut,
   Close,
   Search,
-  Pen,
-  Highlighter,
-  Eraser,
-  Undo,
-  DeleteForver
+  Pen
 } from "../icons";
 import { useStore as useThemeStore } from "../../stores/theme-store";
 import Field from "../field";
@@ -51,6 +47,11 @@ import {
   AnnotationContextValue,
   annotationPlugin
 } from "./annotation-plugin";
+import {
+  AnnotationToolbar,
+  ANNOTATION_COLORS,
+  ANNOTATION_SIZES
+} from "./annotation-toolbar";
 import {
   PDFAnnotations,
   PDFAnnotationTool,
@@ -65,19 +66,6 @@ export type PdfPreviewProps = {
   initialAnnotations?: string;
   onAnnotationsChange?: (annotations: string) => void;
 };
-
-const ANNOTATION_COLORS = [
-  "#e03131",
-  "#1971c2",
-  "#2f9e44",
-  "#f08c00",
-  "#000000"
-];
-const ANNOTATION_SIZES = [
-  { title: "S", value: 0.004 },
-  { title: "M", value: 0.008 },
-  { title: "L", value: 0.015 }
-];
 
 export function PdfPreview(props: PdfPreviewProps) {
   const { fileUrl, onClose, hash, initialAnnotations, onAnnotationsChange } =
@@ -137,24 +125,24 @@ export function PdfPreview(props: PdfPreviewProps) {
       color,
       size,
       annotations,
-      commitStroke: (pageIndex, stroke) => {
+      commitElement: (pageIndex, element) => {
         setHistory((prev) => [...prev, annotations]);
         setAnnotations((prev) => ({
           ...prev,
           pages: {
             ...prev.pages,
-            [pageIndex]: [...(prev.pages[pageIndex] ?? []), stroke]
+            [pageIndex]: [...(prev.pages[pageIndex] ?? []), element]
           }
         }));
       },
-      eraseStroke: (pageIndex, strokeIndex) => {
+      eraseElement: (pageIndex, elementIndex) => {
         setHistory((prev) => [...prev, annotations]);
         setAnnotations((prev) => ({
           ...prev,
           pages: {
             ...prev.pages,
             [pageIndex]: (prev.pages[pageIndex] ?? []).filter(
-              (_, index) => index !== strokeIndex
+              (_, index) => index !== elementIndex
             )
           }
         }));
@@ -385,123 +373,17 @@ export function PdfPreview(props: PdfPreviewProps) {
         </Toolbar>
       </Flex>
       {annotationsEnabled && isAnnotating && (
-        <Flex
-          sx={{
-            p: 1,
-            pt: 0,
-            gap: 1,
-            alignItems: "center",
-            flexWrap: "wrap"
-          }}
-        >
-          <Flex
-            sx={{
-              bg: "var(--background-secondary)",
-              borderRadius: "default",
-              overflow: "hidden",
-              alignItems: "center"
-            }}
-          >
-            <ToolbarButton
-              icon={Pen}
-              title="Pen"
-              toggled={tool === "pen"}
-              onClick={() => setTool("pen")}
-            />
-            <ToolbarButton
-              icon={Highlighter}
-              title="Highlighter"
-              toggled={tool === "highlighter"}
-              onClick={() => setTool("highlighter")}
-            />
-            <ToolbarButton
-              icon={Eraser}
-              title="Eraser"
-              toggled={tool === "eraser"}
-              onClick={() => setTool("eraser")}
-            />
-          </Flex>
-          <Flex
-            sx={{
-              bg: "var(--background-secondary)",
-              borderRadius: "default",
-              alignItems: "center",
-              px: 1,
-              gap: 1
-            }}
-          >
-            {ANNOTATION_COLORS.map((annotationColor) => (
-              <Button
-                key={annotationColor}
-                title={annotationColor}
-                onClick={() => setColor(annotationColor)}
-                sx={{
-                  bg: annotationColor,
-                  width: 20,
-                  height: 20,
-                  minWidth: 20,
-                  p: 0,
-                  borderRadius: "50%",
-                  cursor: "pointer",
-                  outline:
-                    color === annotationColor
-                      ? "2px solid var(--accent)"
-                      : "none",
-                  outlineOffset: 1
-                }}
-              />
-            ))}
-          </Flex>
-          <Flex
-            sx={{
-              bg: "var(--background-secondary)",
-              borderRadius: "default",
-              overflow: "hidden",
-              alignItems: "center"
-            }}
-          >
-            {ANNOTATION_SIZES.map((annotationSize) => (
-              <Button
-                key={annotationSize.title}
-                variant="secondary"
-                bg="transparent"
-                title={`Size ${annotationSize.title}`}
-                onClick={() => setSize(annotationSize.value)}
-                sx={{
-                  borderRadius: 0,
-                  px: 2,
-                  cursor: "pointer",
-                  bg: size === annotationSize.value ? "hover" : "transparent"
-                }}
-              >
-                <Text variant="body">{annotationSize.title}</Text>
-              </Button>
-            ))}
-          </Flex>
-          <Flex
-            sx={{
-              bg: "var(--background-secondary)",
-              borderRadius: "default",
-              overflow: "hidden",
-              alignItems: "center"
-            }}
-          >
-            <ToolbarButton
-              icon={Undo}
-              title="Undo"
-              disabled={history.length === 0}
-              onClick={undoAnnotation}
-            />
-            <ToolbarButton
-              icon={DeleteForver}
-              title="Clear page"
-              onClick={clearCurrentPage}
-            />
-          </Flex>
-          <Text variant="body" sx={{ color: "paragraph" }}>
-            Draw on the page. Annotations are saved to the note automatically.
-          </Text>
-        </Flex>
+        <AnnotationToolbar
+          tool={tool}
+          onToolChange={setTool}
+          color={color}
+          onColorChange={setColor}
+          size={size}
+          onSizeChange={setSize}
+          canUndo={history.length > 0}
+          onUndo={undoAnnotation}
+          onClearPage={clearCurrentPage}
+        />
       )}
       <AnnotationContext.Provider value={annotationContext}>
         <Viewer
