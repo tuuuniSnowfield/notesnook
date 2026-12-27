@@ -23,6 +23,7 @@ export type BaseAttachment = {
   mime: string;
   size: number;
   progress?: number;
+  annotations?: string;
 };
 
 export type FileAttachment = BaseAttachment & {

@@ -81,7 +81,8 @@ export const AttachmentNode = Node.create<AttachmentOptions>({
       hash: getDataAttribute("hash"),
       filename: getDataAttribute("filename"),
       mime: getDataAttribute("mime"),
-      size: getDataAttribute("size")
+      size: getDataAttribute("size"),
+      annotations: getDataAttribute("annotations")
     };
   },
 

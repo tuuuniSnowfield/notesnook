@@ -25,11 +25,7 @@ import {
 import CharacterCount from "@tiptap/extension-character-count";
 import Color from "@tiptap/extension-color";
 import HorizontalRule from "@tiptap/extension-horizontal-rule";
-import {
-  isUnsafeLink,
-  Link,
-  LinkAttributes
-} from "./extensions/link/index.js";
+import { isUnsafeLink, Link, LinkAttributes } from "./extensions/link/index.js";
 import Placeholder from "@tiptap/extension-placeholder";
 import Subscript from "@tiptap/extension-subscript";
 import Superscript from "@tiptap/extension-superscript";
@@ -72,6 +68,7 @@ import { TaskListNode } from "./extensions/task-list/index.js";
 import TextDirection from "./extensions/text-direction/index.js";
 import { WebClipNode, WebClipOptions } from "./extensions/web-clip/index.js";
 import { AudioNode, AudioOptions } from "./extensions/audio/index.js";
+import { DrawingNode, DrawingAttributes } from "./extensions/drawing/index.js";
 import { useEditor } from "./hooks/use-editor.js";
 import { usePermissionHandler } from "./hooks/use-permission-handler.js";
 import Toolbar from "./toolbar/index.js";
@@ -104,6 +101,7 @@ interface TiptapStorage {
   downloadAttachment?: (attachment: Attachment) => void;
   openAttachmentPicker?: (type: AttachmentType) => void;
   previewAttachment?: (attachment: Attachment) => void;
+  editDrawing?: (drawing: DrawingAttributes) => void;
   copyToClipboard?: (text: string, html?: string) => void;
   downloadCsvTable?: (csv: string) => void;
   createInternalLink?: (
@@ -154,6 +152,7 @@ const useTiptap = (
     downloadAttachment,
     openAttachmentPicker,
     previewAttachment,
+    editDrawing,
     openLink,
     getLinkData,
     onBeforeCreate,
@@ -349,6 +348,7 @@ const useTiptap = (
         KeyMap,
         WebClipNode,
         AudioNode,
+        DrawingNode,
         CheckList,
         CheckListItem.configure({
           nested: true
@@ -410,6 +410,7 @@ const useTiptap = (
         editor.storage.downloadAttachment = downloadAttachment;
         editor.storage.openAttachmentPicker = openAttachmentPicker;
         editor.storage.previewAttachment = previewAttachment;
+        editor.storage.editDrawing = editDrawing;
         editor.storage.copyToClipboard = copyToClipboard;
         editor.storage.createInternalLink = createInternalLink;
         editor.storage.getAttachmentData = getAttachmentData;
@@ -424,6 +425,7 @@ const useTiptap = (
     [
       isMobile,
       previewAttachment,
+      editDrawing,
       downloadAttachment,
       openAttachmentPicker,
       getAttachmentData,
@@ -482,5 +484,10 @@ export {
   type DownloadOptions
 };
 export { replaceDateTime } from "./extensions/date-time/index.js";
+export {
+  parseStrokes,
+  serializeStrokes,
+  strokeToPathData
+} from "./extensions/drawing/index.js";
 export type * from "./extension-imports.js";
 export { type Selection } from "@tiptap/pm/state";

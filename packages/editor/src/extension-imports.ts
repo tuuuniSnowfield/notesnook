@@ -37,6 +37,7 @@ export type * from "./extensions/table-cell/index.js";
 export type * from "./extensions/table-header/index.js";
 export type * from "./extensions/image/index.js";
 export type * from "./extensions/attachment/index.js";
+export type * from "./extensions/drawing/index.js";
 export type * from "./extensions/task-list/index.js";
 export type * from "./extensions/task-item/index.js";
 export type * from "./extensions/search-replace/index.js";
