@@ -56,6 +56,23 @@ port 3000 (configured in `apps/web/vite.config.ts`).
 Note: in this V1 the annotate button only appears when the PDF is opened
 **from within a note** (side panel), not from the global attachments panel.
 
+## Standalone PDF annotation demo (no account needed)
+
+If you cannot log in (e.g. no confirmation email arrives), you can test the
+PDF annotation layer without any account:
+
+1. Start the dev server as described above.
+2. Open `/pdf-demo.html` on port 3000 (in Codespaces: the forwarded port
+   URL plus `/pdf-demo.html`).
+3. The page shows a sample PDF with the annotation toolbar (pen,
+   highlighter, eraser, colors, sizes, undo, clear page).
+4. Strokes are stored in your browser's localStorage — reload the page to
+   verify they persist. "Reset demo" clears them.
+
+The page mounts the same annotation plugin and page overlay as the real
+PDF preview; only the persistence target differs (localStorage instead of
+the note content).
+
 ## Known limitations of this V1
 
 - New UI strings are hardcoded in English (intl extraction is a follow-up).

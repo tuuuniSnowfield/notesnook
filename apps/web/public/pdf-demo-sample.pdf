@@ -1,0 +1,71 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 414 >>
+stream
+BT
+/F1 24 Tf
+50 780 Td
+(PDF Annotation Demo) Tj
+/F1 12 Tf
+0 -40 Td
+(This is a sample document for testing the annotation layer.) Tj
+0 -22 Td
+(Enable annotate mode and draw on this page with pen or highlighter.) Tj
+0 -22 Td
+(Strokes are stored locally in your browser - no account needed.) Tj
+0 -22 Td
+(Reload the page: your strokes should still be here.) Tj
+ET
+50 600 495 1 re f
+50 580 495 1 re f
+50 560 300 1 re f
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 7 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 228 >>
+stream
+BT
+/F1 24 Tf
+50 780 Td
+(Page 2) Tj
+/F1 12 Tf
+0 -40 Td
+(Annotations are stored per page.) Tj
+0 -22 Td
+(Draw here and switch back to page 1 - both stay independent.) Tj
+ET
+50 700 120 80 re f
+220 700 120 80 re f
+390 700 120 80 re f
+endstream
+endobj
+7 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000247 00000 n 
+0000000712 00000 n 
+0000000838 00000 n 
+0000001117 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1187
+%%EOF
